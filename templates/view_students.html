@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+
+{% block title %}View Students - Fees Management System{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <!-- Header Row -->
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">View Students</h2>
+        <a href="{{ url_for('routes.student_management') }}" class="btn btn-primary">
+            + Add New Student
+        </a>
+    </div>
+
+    <!-- Filter Section -->
+    <form method="GET" action="{{ url_for('routes.view_students') }}" 
+          class="flex flex-wrap items-end gap-4 mb-6">
+        
+        <!-- Batch Dropdown -->
+        <div class="form-control">
+            <label class="label"><span class="label-text">Batch</span></label>
+            <select name="batch" class="select select-bordered">
+                <option value="">All</option>
+                {% for b in batches %}
+                <option value="{{ b }}" {% if request.args.get('batch') == b|string %}selected{% endif %}>
+                    {{ b }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Department Dropdown -->
+        <div class="form-control">
+            <label class="label"><span class="label-text">Department</span></label>
+            <select name="department" class="select select-bordered">
+                <option value="">All</option>
+                {% for d in departments %}
+                <option value="{{ d }}" {% if request.args.get('department') == d %}selected{% endif %}>
+                    {{ d }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Residence Filter -->
+        <div class="form-control">
+            <label class="label"><span class="label-text">Residence</span></label>
+            <select name="hostel_status" class="select select-bordered">
+                <option value="">All</option>
+                <option value="hostel" {% if request.args.get('hostel_status') == "hostel" %}selected{% endif %}>Hostel</option>
+                <option value="day_scholar" {% if request.args.get('hostel_status') == "day_scholar" %}selected{% endif %}>Day Scholar</option>
+            </select>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="form-control">
+            <label class="label"><span class="label-text">Status</span></label>
+            <select name="status" class="select select-bordered">
+                <option value="">All</option>
+                <option value="active" {% if request.args.get('status') == "active" %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if request.args.get('status') == "inactive" %}selected{% endif %}>Inactive</option>
+            </select>
+        </div>
+
+        <!-- Search Button -->
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+
+    <!-- Students Table -->
+    <div class="overflow-x-auto bg-white shadow rounded-lg">
+        <table class="table table-zebra w-full" id="students-table">
+            <thead>
+                <tr>
+                    <th>Student ID</th>
+                    <th>Name</th>
+                    <th>Batch</th>
+                    <th>Department</th>
+                    <th>Residence</th>
+                    <th>Admission Type</th>
+                    <th>Quota</th>
+                    <th>Scholarship</th>
+                    <th>Status</th>
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="students-table-body">
+                {% if students %}
+                    {% for s in students %}
+                    <tr>
+                            <td>{{ s.student_id }}</td>
+                            <td>{{ s.student_name }}</td>
+                            <td>{{ s.batch }}</td>
+                            <td>{{ s.department }}</td>
+                            <td>{{ s.hostel_status|replace('_', ' ')|title }}</td>
+                            <td>{{ s.admission_type|capitalize }}</td>
+                            <td>{{ s.quota|capitalize }}</td>
+                            <td>{{ s.scholarship or '-' }}</td>
+                            <td>{{ 'Active' if s.is_active else 'Inactive' }}</td>
+                            <td class="text-center">
+                                <button type="button" 
+                                        class="btn btn-sm btn-outline"
+                                        onclick="openEditModal({{ s.id }}, '{{ s.student_id }}', '{{ s.student_name }}', '{{ s.batch }}', '{{ s.department }}', '{{ s.scholarship or '' }}', {{ 1 if s.is_active else 0 }})">
+                                    Edit
+                                </button>
+                            </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="10" class="text-center py-4">No students found.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+        <!-- Pagination Controls -->
+        <div class="flex justify-end items-center gap-2 mt-4" id="students-paginator"></div>
+    </div>
+</div>
+
+<!-- Edit Student Modal (hidden by default) -->
+<div id="editStudentModal" class="modal hidden">
+  <div class="modal-box w-11/12 max-w-4xl p-8 bg-white rounded-lg shadow-lg">
+    <h3 class="font-bold text-2xl mb-6 text-primary">Edit Student</h3>
+    <form method="POST" action="{{ url_for('routes.edit_student') }}">
+        <input type="hidden" name="id" id="editStudentId">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Student ID -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Student ID</span></label>
+                <input type="text" id="editStudentUniqueId" name="student_id" class="input input-bordered" readonly>
+            </div>
+            <!-- Student Name -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Student Name</span></label>
+                <input type="text" id="editStudentName" name="student_name" class="input input-bordered" placeholder="Enter student name">
+            </div>
+            <!-- Batch -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Batch (Year)</span></label>
+                <input type="number" id="editBatch" name="batch" step="1" class="input input-bordered" placeholder="Enter batch year">
+            </div>
+            <!-- Department -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Department</span></label>
+                <select id="editDepartment" name="department" class="select select-bordered">
+                    <option value="" disabled selected>Select Department</option>
+                    <option value="CSE">CSE</option>
+                    <option value="IT">IT</option>
+                    <option value="CSBS">CSBS</option>
+                    <option value="AIML">AIML</option>
+                    <option value="AIDS">AIDS</option>
+                    <option value="BIOTECH">BIOTECH</option>
+                    <option value="BIOMED">BIOMED</option>
+                    <option value="ECE">ECE</option>
+                    <option value="EEE">EEE</option>
+                    <option value="AERO">AERO</option>
+                    <option value="MECH">MECH</option>
+                    <option value="ME-CSE">ME-CSE</option>
+                    <option value="MCA">MCA</option>
+                    <option value="MBA">MBA</option>
+                    <option value="B.Ed">B.Ed</option>
+                    <option value="Other">Other</option>
+                </select>
+                <input type="text" id="editOtherDepartment" name="other_department" class="input input-bordered mt-2 hidden" placeholder="Enter Department">
+            </div>
+            <!-- Course Duration -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Course Duration (Years)</span></label>
+                <input type="number" id="editCourseDuration" name="course_duration" min="1" max="10" class="input input-bordered" placeholder="Enter duration">
+            </div>
+            <!-- Hostel / Day Scholar -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Hostel/Day Scholar</span></label>
+                <select id="editResidence" name="hostel_status" class="select select-bordered" onchange="toggleBoardingPoint()">
+                    <option value="" disabled selected>Select option</option>
+                    <option value="hostel">Hostel</option>
+                    <option value="day_scholar">Day Scholar</option>
+                    <option value="self_commute">Self Commute</option>
+                </select>
+                <input type="text" id="editBoardingPoint" name="boarding_point" class="input input-bordered mt-2 hidden" placeholder="Enter Route">
+            </div>
+            <!-- Admission Type -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Admission Type</span></label>
+                <select id="editAdmissionType" name="admission_type" class="select select-bordered">
+                    <option value="" disabled selected>Select option</option>
+                    <option value="regular">Regular</option>
+                    <option value="lateral">Lateral</option>
+                </select>
+            </div>
+            <!-- Quota -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Quota</span></label>
+                <select id="editQuota" name="quota" class="select select-bordered">
+                    <option value="" disabled selected>Select option</option>
+                    <option value="management">Management</option>
+                    <option value="counseling">Counseling</option>
+                </select>
+            </div>
+            <!-- Scholarship -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Scholarship</span></label>
+                <select id="editScholarship" name="scholarship" class="select select-bordered">
+                    <option value="" disabled selected>Select option</option>
+                    <option value="PMSS">PMSS</option>
+                    <option value="7.5">7.5</option>
+                    <option value="FG">FG</option>
+                    <option value="MFW">MFW</option>
+                    <option value="Trust Fund">Trust Fund</option>
+                    <option value="Other">Other</option>
+                    <option value="None">None</option>
+                </select>
+            </div>
+            <!-- Status -->
+            <div class="form-control">
+                <label class="label"><span class="label-text">Status</span></label>
+                <select id="editStatus" name="status" class="select select-bordered">
+                    <option value="" disabled selected>Select status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+            <!-- Notes -->
+            <div class="form-control md:col-span-2">
+                <label class="label"><span class="label-text">Special Notes</span></label>
+                <textarea id="editNotes" name="special_notes" class="textarea textarea-bordered" placeholder="Enter any special notes"></textarea>
+            </div>
+        </div>
+        <div class="modal-action mt-6">
+            <button type="button" class="btn" onclick="closeEditModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
+  </div>
+  <div class="modal-backdrop" onclick="closeEditModal()"></div>
+</div>
+
+<script>
+
+function openEditModal(id, studentId, name, batch, dept, otherDept, courseDuration, residence, boardingPoint, admissionType, quota, scholarship, notes, isActive) {
+    document.getElementById("editStudentId").value = id;
+    document.getElementById("editStudentUniqueId").value = studentId;
+    document.getElementById("editStudentName").value = name;
+    document.getElementById("editBatch").value = batch;
+    document.getElementById("editDepartment").value = dept;
+    document.getElementById("editOtherDepartment").value = otherDept || "";
+    document.getElementById("editCourseDuration").value = courseDuration;
+    document.getElementById("editResidence").value = residence;
+    document.getElementById("editBoardingPoint").value = boardingPoint || "";
+    document.getElementById("editAdmissionType").value = admissionType;
+    document.getElementById("editQuota").value = quota;
+    document.getElementById("editScholarship").value = scholarship;
+    document.getElementById("editNotes").value = notes || "";
+    document.getElementById("editStatus").value = isActive ? "active" : "inactive";
+
+    // toggle "Other Department"
+    if (dept === "Other") {
+        document.getElementById("editOtherDepartment").classList.remove("hidden");
+    } else {
+        document.getElementById("editOtherDepartment").classList.add("hidden");
+    }
+
+    toggleBoardingPoint();
+    document.getElementById("editStudentModal").classList.remove("hidden");
+}
+
+function toggleBoardingPoint() {
+    var residence = document.getElementById("editResidence").value;
+    var boardingInput = document.getElementById("editBoardingPoint");
+    if (residence === "day_scholar") {
+        boardingInput.classList.remove("hidden");
+        boardingInput.required = true;
+    } else {
+        boardingInput.classList.add("hidden");
+        boardingInput.required = false;
+        boardingInput.value = "";
+    }
+}
+
+function closeEditModal() {
+    document.getElementById("editStudentModal").classList.add("hidden");
+}
+
+// Pagination logic for students table
+document.addEventListener('DOMContentLoaded', function() {
+    const tableBody = document.getElementById('students-table-body');
+    const rows = Array.from(tableBody.querySelectorAll('tr'));
+    const paginator = document.getElementById('students-paginator');
+    const pageSize = 20;
+    let currentPage = 1;
+    const totalPages = Math.ceil(rows.length / pageSize);
+
+    function showPage(page) {
+        currentPage = page;
+        rows.forEach((row, idx) => {
+            row.style.display = (idx >= (page-1)*pageSize && idx < page*pageSize) ? '' : 'none';
+        });
+        renderPaginator();
+    }
+
+    function renderPaginator() {
+        paginator.innerHTML = '';
+        if (totalPages <= 1) return;
+        // First page button <<
+        const firstBtn = document.createElement('button');
+        firstBtn.className = 'btn btn-sm btn-outline';
+        firstBtn.textContent = '<<';
+        firstBtn.disabled = currentPage === 1;
+        firstBtn.onclick = () => showPage(1);
+        paginator.appendChild(firstBtn);
+        // Prev page button <
+        const prevBtn = document.createElement('button');
+        prevBtn.className = 'btn btn-sm btn-outline';
+        prevBtn.textContent = '<';
+        prevBtn.disabled = currentPage === 1;
+        prevBtn.onclick = () => showPage(currentPage - 1);
+        paginator.appendChild(prevBtn);
+        // Page numbers
+        for (let i = 1; i <= totalPages; i++) {
+            const pageBtn = document.createElement('button');
+            pageBtn.className = 'btn btn-sm' + (i === currentPage ? ' btn-primary' : ' btn-outline');
+            pageBtn.textContent = i;
+            pageBtn.onclick = () => showPage(i);
+            paginator.appendChild(pageBtn);
+        }
+        // Next page button >
+        const nextBtn = document.createElement('button');
+        nextBtn.className = 'btn btn-sm btn-outline';
+        nextBtn.textContent = '>';
+        nextBtn.disabled = currentPage === totalPages;
+        nextBtn.onclick = () => showPage(currentPage + 1);
+        paginator.appendChild(nextBtn);
+        // Last page button >>
+        const lastBtn = document.createElement('button');
+        lastBtn.className = 'btn btn-sm btn-outline';
+        lastBtn.textContent = '>>';
+        lastBtn.disabled = currentPage === totalPages;
+        lastBtn.onclick = () => showPage(totalPages);
+        paginator.appendChild(lastBtn);
+    }
+
+    showPage(1);
+});
+</script>
+{% endblock %}

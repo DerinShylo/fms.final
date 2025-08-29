@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Shye{% endblock %}</title>
+
+    <!-- Tailwind + DaisyUI CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            plugins: [daisyui],
+            daisyui: {
+                themes: ["light", "dark", "corporate"]
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-100 flex flex-col min-h-screen">
+
+    <!-- HEADER -->
+    <header class="navbar bg-base-200 shadow-md px-4">
+        <div class="flex-1 flex items-center">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="h-10 mr-3">
+            <h1 class="text-xl font-bold">Madha Engineering College</h1>
+        </div>
+        <div class="flex-none">
+            <form action="{{ url_for('routes.logout') }}" method="POST">
+                <button class="btn btn-error btn-sm">Logout</button>
+            </form>
+        </div>
+    </header>
+
+    <div class="flex flex-1">
+
+<!-- SIDEBAR -->
+<aside class="w-64 bg-base-300 min-h-screen p-4">
+    <ul class="menu">
+
+        {% if current_user.role == 'accountant' %}
+            <!-- Accountant Sidebar -->
+            <li><a href="{{ url_for('routes.dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('routes.student_management') }}">Student Management</a></li>
+            <li><a href="{{ url_for('routes.fee_info') }}">Fees Info</a></li>
+            <li><a href="{{ url_for('routes.due_list') }}">Due List</a></li>
+
+        {% elif current_user.role in ['admin', 'superuser'] %}
+            <!-- Admin / Superuser Sidebar -->
+            <li><a href="{{ url_for('routes.dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('routes.approve_transactions') }}">Approve Transactions</a></li>
+            <li><a href="{{ url_for('routes.fee_policy') }}">Fee Policy</a></li>
+
+        {% else %}
+            <li><span class="text-red-500">No actions available</span></li>
+        {% endif %}
+
+    </ul>
+</aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 p-6">
+            {% block content %}
+            {% endblock %}
+        </main>
+
+    </div>
+
+</body>
+</html>

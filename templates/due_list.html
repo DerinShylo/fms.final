@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Due List{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold">Due List</h2>
+        <a href="{{ url_for('routes.transactions_record') }}" class="btn btn-primary btn-sm">
+            Transactions Record
+        </a>
+    </div>
+
+    <!-- Filter Form -->
+    <div class="card bg-base-100 shadow-lg mb-8">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('routes.due_list') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <!-- Batch -->
+                <div class="form-control">
+                    <label class="label"><span class="label-text">Batch</span></label>
+                    <select name="batch" class="select select-bordered" required>
+                        <option value="">Select Batch</option>
+                        {% set fallback_batches = ["2021", "2022", "2023", "2024"] %}
+                        {% for b in batches or fallback_batches %}
+                            <option value="{{ b }}" {% if request.args.get('batch') == b %}selected{% endif %}>{{ b }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Department -->
+                <div class="form-control">
+                    <label class="label"><span class="label-text">Department</span></label>
+                    <select name="department" class="select select-bordered" required>
+                        <option value="">Select Department</option>
+                        {% set fallback_departments = ["CSE", "ECE", "MECH", "CIVIL"] %}
+                        {% for dept in departments or fallback_departments %}
+                            <option value="{{ dept }}" {% if request.args.get('department') == dept %}selected{% endif %}>{{ dept }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Academic Year -->
+                <div class="form-control">
+                    <label class="label"><span class="label-text">Academic Year</span></label>
+                    <select name="academic_year" class="select select-bordered" required>
+                        <option value="">Select Year</option>
+                        {% set fallback_years = [1, 2, 3, 4] %}
+                        {% for year in academic_years or fallback_years %}
+                            <option value="{{ year }}" {% if request.args.get('academic_year') == year|string %}selected{% endif %}> {{ year }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Submit -->
+                <div class="form-control mt-6">
+                    <button type="submit" class="btn btn-primary">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Due List Table -->
+    <div class="card bg-base-100 shadow-lg">
+        <div class="card-body">
+            <h3 class="text-lg font-semibold mb-4">Outstanding Fees</h3>
+            <div class="overflow-x-auto">
+                <table class="table table-zebra w-full">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Batch</th>
+                            <th>Department</th>
+                            <th>Academic Year</th>
+                            <th>Due Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if due_list %}
+                            {% for student in due_list %}
+                                <tr>
+                                    <td>{{ student.student_id }}</td>
+                                    <td>{{ student.name }}</td>
+                                    <td>{{ student.batch }}</td>
+                                    <td>{{ student.department }}</td>
+                                    <td>{{ student.academic_year }}</td>
+                                    <td class="text-red-500 font-bold">₹{{ student.due_amount }}</td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center">No dues found for the selected criteria.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Print Button -->
+            {% if due_list %}
+            <div class="mt-6 text-right">
+                <a href="{{ url_for('routes.print_due_list', batch=request.args.get('batch'), department=request.args.get('department'), academic_year=request.args.get('academic_year')) }}" target="_blank" class="btn btn-secondary">
+                    Print PDF
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

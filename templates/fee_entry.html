@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}New Fee Entry - {{ student.student_name }}{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <h2 class="text-2xl font-bold mb-4">New Fee Entry</h2>
+
+    <!-- Student Details -->
+    <div class="card bg-base-100 shadow-lg mb-6">
+        <div class="card-body">
+            <h3 class="text-lg font-semibold">{{ student.student_name }} ({{ student.student_id }})</h3>
+            <p>Batch: {{ student.batch }} | Department: {{ student.department }}</p>
+            <p>Year of Study: {{ year }}</p>
+        </div>
+    </div>
+
+    <!-- Fee Entry Form -->
+    <form method="POST" action="{{ url_for('routes.fee_entry', student_id=student.id, year=year) }}" class="space-y-6">
+        <!-- Payment Mode -->
+        <div>
+            <label class="label"><span class="label-text">Payment Mode</span></label>
+            <div class="flex gap-6">
+                <label class="flex items-center gap-2">
+                    <input type="radio" name="payment_method" value="Cash" class="radio" required>
+                    Cash
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="radio" name="payment_method" value="Digital" class="radio">
+                    Digital
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="radio" name="payment_method" value="Wired" class="radio">
+                    Wired
+                </label>
+            </div>
+        </div>
+
+        <!-- Common Fields -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Fee Type -->
+            <div>
+                <label class="label"><span class="label-text">Fee Designation</span></label>
+                <select name="fee_type" class="select select-bordered w-full" required>
+                    <option value="" disabled selected>Select Fee Type</option>
+                    {% for ft in fee_types %}
+                        <option value="{{ ft }}">{{ ft|capitalize }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Amount -->
+            <div>
+                <label class="label"><span class="label-text">Amount (₹)</span></label>
+                <input type="number" name="amount" min="0" class="input input-bordered w-full" required>
+            </div>
+        </div>
+
+        <!-- Cash Fields -->
+        <div id="cashFields" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="label"><span class="label-text">Receipt No.</span></label>
+                <input type="text" name="receipt_no" class="input input-bordered w-full">
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Payment Date</span></label>
+                <input type="date" name="date" value="{{ current_date }}" class="input input-bordered w-full">
+            </div>
+        </div>
+
+        <!-- Digital Fields -->
+        <div id="digitalFields" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="label"><span class="label-text">Transaction ID</span></label>
+                <input type="text" name="transaction_id" class="input input-bordered w-full">
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Bank Name</span></label>
+                <input type="text" name="bank_name" class="input input-bordered w-full">
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Receipt No.</span></label>
+                <input type="text" name="receipt_no" class="input input-bordered w-full">
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Payment Date</span></label>
+                <input type="date" name="date" value="{{ current_date }}" class="input input-bordered w-full">
+            </div>
+        </div>
+
+        <!-- Wired Fields (same as digital) -->
+        <div id="wiredFields" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="label"><span class="label-text">Transaction ID</span></label>
+                <input type="text" name="transaction_id" class="input input-bordered w-full">
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Bank Name</span></label>
+                <input type="text" name="bank_name" class="input input-bordered w-full">
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Receipt No.</span></label>
+                <input type="text" name="receipt_no" class="input input-bordered w-full">
+            </div>
+            <div>
+                <label class="label"><span class="label-text">Payment Date</span></label>
+                <input type="date" name="date" value="{{ current_date }}" class="input input-bordered w-full">
+            </div>
+        </div>
+
+        <!-- Remarks -->
+        <div class="md:col-span-2">
+            <label class="label"><span class="label-text">Remarks</span></label>
+            <textarea name="remarks" class="textarea textarea-bordered w-full" placeholder="Optional"></textarea>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex gap-4">
+            <button type="submit" name="action" value="save" class="btn btn-primary">Save</button>
+            <button type="submit" name="action" value="print" class="btn btn-accent">Print Receipt</button>
+            <a href="{{ url_for('routes.student_fee_details', student_id=student.id) }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const radios = document.querySelectorAll("input[name='payment_method']");
+    const cashFields = document.getElementById("cashFields");
+    const digitalFields = document.getElementById("digitalFields");
+    const wiredFields = document.getElementById("wiredFields");
+
+    radios.forEach(radio => {
+        radio.addEventListener("change", () => {
+            cashFields.classList.add("hidden");
+            digitalFields.classList.add("hidden");
+            wiredFields.classList.add("hidden");
+
+            if (radio.value === "Cash") {
+                cashFields.classList.remove("hidden");
+            } else if (radio.value === "Digital") {
+                digitalFields.classList.remove("hidden");
+            } else if (radio.value === "Wired") {
+                wiredFields.classList.remove("hidden");
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

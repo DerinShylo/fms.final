@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Fee Information - Fees Management System{% endblock %}
+
+{% block content %}
+<h1 class="text-3xl font-bold mb-6">Fee Information</h1>
+
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+    <!-- Left Filter Panel -->
+    <div class="card bg-base-100 shadow-xl p-4">
+        <h2 class="text-lg font-semibold mb-4">Filters</h2>
+        <form method="GET" action="{{ url_for('routes.fee_info') }}" class="space-y-4">
+            
+<!-- Batch -->
+<div class="form-control">
+    <label class="label"><span class="label-text">Batch</span></label>
+    <select name="batch" class="select select-bordered">
+        <option value="">All Batches</option>
+        {% for b in batches %}
+            <option value="{{ b }}" {% if selected_batch == b %}selected{% endif %}>{{ b }}</option>
+        {% endfor %}
+    </select>
+</div>
+
+<!-- Department -->
+<div class="form-control">
+    <label class="label"><span class="label-text">Department</span></label>
+    <select name="department" class="select select-bordered">
+        <option value="">All Departments</option>
+        {% for d in departments %}
+            <option value="{{ d }}" {% if selected_department == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+    </select>
+</div>
+
+            <!-- Submit -->
+            <div class="form-control">
+                <button type="submit" name="apply" value="1" class="btn btn-primary w-full">Apply Filters</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Student List -->
+    <div class="md:col-span-3 card bg-base-100 shadow-xl p-4 overflow-x-auto">
+        <h2 class="text-lg font-semibold mb-4">Student List</h2>
+        {% if filters_applied %}
+            {% if students %}
+                <table class="table table-zebra w-full" id="feeinfo-students-table">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Student Name</th>
+                        </tr>
+                    </thead>
+                    <tbody id="feeinfo-students-table-body">
+                        {% for student in students %}
+                        <tr class="cursor-pointer hover:bg-base-200"
+                            ondblclick="window.location.href='{{ url_for('routes.student_fee_details', student_id=student.id) }}'"
+                            title="Double-click to view fee details">
+                            <td>{{ student.student_id }}</td>
+                            <td>{{ student.student_name }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <!-- Pagination Controls -->
+                <div class="flex justify-end items-center gap-2 mt-4" id="feeinfo-students-paginator"></div>
+            {% else %}
+                <p class="text-gray-500">No matching records found.</p>
+            {% endif %}
+        {% else %}
+            <p class="text-gray-500">Apply filters to view students.</p>
+        {% endif %}
+<script>
+// Pagination logic for Fee Info Student List table
+document.addEventListener('DOMContentLoaded', function() {
+    const tableBody = document.getElementById('feeinfo-students-table-body');
+    if (!tableBody) return;
+    const rows = Array.from(tableBody.querySelectorAll('tr'));
+    const paginator = document.getElementById('feeinfo-students-paginator');
+    const pageSize = 20;
+    let currentPage = 1;
+    const totalPages = Math.ceil(rows.length / pageSize);
+
+    function showPage(page) {
+        currentPage = page;
+        rows.forEach((row, idx) => {
+            row.style.display = (idx >= (page-1)*pageSize && idx < page*pageSize) ? '' : 'none';
+        });
+        renderPaginator();
+    }
+
+    function renderPaginator() {
+        paginator.innerHTML = '';
+        if (totalPages <= 1) return;
+        // First page button <<
+        const firstBtn = document.createElement('button');
+        firstBtn.className = 'btn btn-sm btn-outline';
+        firstBtn.textContent = '<<';
+        firstBtn.disabled = currentPage === 1;
+        firstBtn.onclick = () => showPage(1);
+        paginator.appendChild(firstBtn);
+        // Prev page button <
+        const prevBtn = document.createElement('button');
+        prevBtn.className = 'btn btn-sm btn-outline';
+        prevBtn.textContent = '<';
+        prevBtn.disabled = currentPage === 1;
+        prevBtn.onclick = () => showPage(currentPage - 1);
+        paginator.appendChild(prevBtn);
+        // Page numbers
+        for (let i = 1; i <= totalPages; i++) {
+            const pageBtn = document.createElement('button');
+            pageBtn.className = 'btn btn-sm' + (i === currentPage ? ' btn-primary' : ' btn-outline');
+            pageBtn.textContent = i;
+            pageBtn.onclick = () => showPage(i);
+            paginator.appendChild(pageBtn);
+        }
+        // Next page button >
+        const nextBtn = document.createElement('button');
+        nextBtn.className = 'btn btn-sm btn-outline';
+        nextBtn.textContent = '>';
+        nextBtn.disabled = currentPage === totalPages;
+        nextBtn.onclick = () => showPage(currentPage + 1);
+        paginator.appendChild(nextBtn);
+        // Last page button >>
+        const lastBtn = document.createElement('button');
+        lastBtn.className = 'btn btn-sm btn-outline';
+        lastBtn.textContent = '>>';
+        lastBtn.disabled = currentPage === totalPages;
+        lastBtn.onclick = () => showPage(totalPages);
+        paginator.appendChild(lastBtn);
+    }
+
+    showPage(1);
+});
+</script>
+    </div>
+</div>
+{% endblock %}

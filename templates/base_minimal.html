@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Shye{% endblock %}</title>
+
+    <!-- Tailwind + DaisyUI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            plugins: [daisyui],
+            daisyui: {
+                themes: ["light", "dark", "corporate"]
+            }
+        }
+    </script>
+</head>
+<body class="bg-base-100 flex flex-col min-h-screen">
+
+    <!-- HEADER -->
+    <header class="navbar bg-base-200 shadow-md px-4">
+        <div class="flex items-center gap-3">
+            <a href="{{ url_for('routes.login') }}">
+                <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="h-10">
+            </a>
+            <h1 class="text-xl font-bold">Madha Engineering College</h1>
+        </div>
+        <div class="ml-auto">
+            {% block header_actions %}
+            {% endblock %}
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex items-center justify-center p-6">
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-base-200 text-center py-3 text-sm text-gray-500">
+        {% block footer %}
+            &copy; {{ current_year|default(2025) }} Madha Engineering College. All rights reserved.
+        {% endblock %}
+    </footer>
+
+</body>
+</html>

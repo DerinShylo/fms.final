@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Transaction Records{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex items-center justify-between mb-6">
+        <h1 class="text-2xl font-bold">Transaction Records</h1>
+        <a href="{{ url_for('routes.due_list') }}" class="btn btn-primary btn-sm">
+            Due List
+        </a>
+    </div>
+
+    <!-- Date Filter -->
+    <div class="mb-6 flex items-center gap-2">
+        <label for="filter-date" class="font-semibold">Select Date:</label>
+        <input type="date" id="filter-date" class="input input-bordered input-sm">
+        <button class="btn btn-sm btn-primary" onclick="filterTransactions()">Filter</button>
+        <button class="btn btn-sm btn-outline" onclick="resetFilter()">Reset</button>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table id="transactions-table" class="table table-compact w-full table-zebra">
+            <thead>
+                <tr>
+                    <th>Student ID</th>
+                    <th>Student Name</th>
+                    <th>Payment Date</th>
+                    <th>Amount (₹)</th>
+                    <th>Payment Mode</th>
+                    <th>Fee Designation</th>
+                    <th>Transaction ID</th>
+                    <th>Bank Name</th>
+                    <th>Remarks</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for txn in transactions %}
+                <tr>
+                    <td>{{ txn.fee_record.student.student_id }}</td>
+                    <td>{{ txn.fee_record.student.student_name }}</td>
+                    <td>{{ txn.payment_date.strftime('%Y-%m-%d') if txn.payment_date else '-' }}</td>
+                    <td>{{ txn.amount | round(2) }}</td>
+                    <td>{{ txn.payment_method or '-' }}</td>
+                    <td>{{ txn.fee_type or '-' }}</td>
+                    <td>{{ txn.transaction_id if txn.payment_method != 'Cash' else '' }}</td>
+                    <td>{{ txn.bank_name if txn.payment_method != 'Cash' else '' }}</td>
+                    <td>{{ txn.remarks or '-' }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-success' if txn.status=='approved' else 'badge-warning' if txn.status=='pending' else 'badge-error' }}">
+                            {{ txn.status.capitalize() }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <!-- PDF and CSV Export Buttons -->
+        <div class="flex justify-end gap-4 mt-6">
+            <a href="{{ url_for('routes.print_transactions_record') }}" target="_blank" class="btn btn-outline btn-sm">
+                Print PDF
+            </a>
+            <button class="btn btn-outline btn-sm" onclick="exportCSV()">
+                Export CSV
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterTransactions() {
+    const selectedDate = document.getElementById('filter-date').value;
+    const rows = document.querySelectorAll('#transactions-table tbody tr');
+    rows.forEach(row => {
+        const dateCell = row.children[2].textContent.trim();
+        row.style.display = (selectedDate === '' || dateCell === selectedDate) ? '' : 'none';
+    });
+}
+
+function resetFilter() {
+    document.getElementById('filter-date').value = '';
+    const rows = document.querySelectorAll('#transactions-table tbody tr');
+    rows.forEach(row => row.style.display = '');
+}
+
+function exportCSV() {
+    const table = document.getElementById('transactions-table');
+    let csv = [];
+    for (let row of table.rows) {
+        let rowData = [];
+        for (let cell of row.cells) {
+            rowData.push('"' + cell.innerText.replace(/"/g, '""') + '"');
+        }
+        csv.push(rowData.join(','));
+    }
+    let csvContent = csv.join('\n');
+    let blob = new Blob([csvContent], { type: 'text/csv' });
+    let link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'transaction_records.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+</script>
+{% endblock %}

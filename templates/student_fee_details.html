@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Student Fees - {{ student.student_name }}{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex items-center justify-between mb-4">
+        <h1 class="text-2xl font-bold">
+            Fees – {{ student.student_name }} ({{ student.student_id }})
+        </h1>
+
+        <div class="flex items-center gap-2">
+            <form id="account-status-form" method="POST" action="{{ url_for('routes.toggle_student_status', student_id=student.id) }}">
+                    <input type="hidden" name="status" id="status-input" value="{{ 'active' if student.is_active else 'inactive' }}">
+                    <button type="button"
+                            id="status-btn"
+                            class="btn btn-sm {{ 'btn-success' if student.is_active else 'btn-error' }}"
+                            ondblclick="toggleStatus()">
+                        {{ 'Open' if student.is_active else 'Closed' }}
+                    </button>
+                    <script>
+                    function toggleStatus() {
+                        var statusInput = document.getElementById('status-input');
+                        var statusBtn = document.getElementById('status-btn');
+                        // Toggle value
+                        if (statusInput.value === 'active') {
+                            statusInput.value = 'inactive';
+                            statusBtn.textContent = 'Closed';
+                            statusBtn.classList.remove('btn-success');
+                            statusBtn.classList.add('btn-error');
+                        } else {
+                            statusInput.value = 'active';
+                            statusBtn.textContent = 'Open';
+                            statusBtn.classList.remove('btn-error');
+                            statusBtn.classList.add('btn-success');
+                        }
+                        // Send AJAX to backend
+                        fetch("{{ url_for('routes.toggle_student_status', student_id=student.id) }}", {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: statusInput.value })
+                        })
+                        .then(res => res.json())
+                        .then(data => {
+                            if(data.status === 'active') {
+                                statusBtn.textContent = 'Open';
+                                statusBtn.classList.remove('btn-error');
+                                statusBtn.classList.add('btn-success');
+                            } else {
+                                statusBtn.textContent = 'Closed';
+                                statusBtn.classList.remove('btn-success');
+                                statusBtn.classList.add('btn-error');
+                            }
+                        })
+                        .catch(err => console.error(err));
+                    }
+                    </script>
+            </form>
+
+            <a href="{{ url_for('routes.fee_info') }}" class="btn btn-ghost">Back</a>
+            <button class="btn btn-outline" onclick="window.print()">Print Page</button>
+        </div>
+    </div>
+
+    <p class="text-sm text-gray-500 mb-6">
+        Batch: {{ student.batch }} <br>
+        Department: {{ student.department }} <br>
+            Residential Status:
+            {% if student.hostel_status == "day_scholar" %}
+                Day Scholar
+                {% set route = student.transport_info or '' %}
+                {% set stop = student.stop if student.stop is defined else '' %}
+                ({{ route }}{% if stop %}-{{ stop }}{% endif %})
+            {% elif student.hostel_status == "hostel" %}
+                Hostel
+            {% elif student.hostel_status == "self_commute" %}
+                Self Commute
+            {% else %}
+                {{ student.hostel_status|replace("_", " ")|title }}
+            {% endif %} <br>
+        Scholarship: {{ student.scholarship }}
+    </p>
+
+    {% for record in records %}
+    <div class="card bg-base-100 shadow mb-6 overflow-x-auto">
+        <div class="card-body">
+            <h2 class="text-lg font-semibold mb-4">Academic Year {{ record.academic_year }}</h2>
+            <table class="table table-zebra w-full">
+                <thead>
+                    <tr>
+                        <th>Year</th>
+                        <th>Total Fee (₹)</th>
+                        <th>Tuition Fee (₹)</th>
+                        <th>Hostel Fee (₹)</th>
+                        <th>Transport Fee (₹)</th>
+                        <th>Paid (₹)</th>
+                        <th>Due (₹)</th>
+                        <th>Overpayment (₹)</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ record.academic_year }}</td>
+                        <td>{{ record.total_fee | round(2) }}</td>
+                        <td>{{ record.tuition_fee | round(2) if record.tuition_fee else '-' }}</td>
+                        <td>{{ record.hostel_fee | round(2) if record.hostel_fee else '-' }}</td>
+                        <td>{{ record.transport_fee | round(2) if record.transport_fee else '-' }}</td>
+                        <!-- Only show transport fee for day_scholar, else '-' -->
+                        {% if student.hostel_status == 'day_scholar' %}
+                            {{ record.transport_fee | round(2) if record.transport_fee else '-' }}
+                        {% else %}-{% endif %}
+                        <td>{{ record.safe_paid | default(0) | round(2) }}</td>
+                        <td>{{ record.due_amount | round(2) }}</td>
+                        <td>{{ record.overpayment | round(2) }}</td>
+                        <td class="whitespace-nowrap">
+                            <button class="btn btn-sm btn-primary"
+                                    onclick="window.location.href='{{ url_for('routes.fee_entry', student_id=student.id, year=record.academic_year) }}'">
+                                New Entry
+                            </button>
+                            <button class="btn btn-sm btn-outline" onclick="toggleHistory('{{ record.academic_year }}')">
+                                View History
+                            </button>
+                            <button class="btn btn-sm btn-outline" onclick="exportHistoryCSV('{{ record.academic_year }}', '{{ student.id }}')">
+                                Export CSV
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div id="history-section-{{ record.academic_year }}" class="hidden">
+                <div class="card bg-base-100 shadow mt-4">
+                    <div class="card-body">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">Transaction History (Year {{ record.academic_year }})</h3>
+                            <input id="history-filter-{{ record.academic_year }}" type="text" placeholder="Filter..."
+                                   class="input input-bordered input-sm w-full max-w-xs"
+                                   oninput="filterHistory('{{ record.academic_year }}')" />
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table id="history-table-{{ record.academic_year }}" class="table table-compact w-full">
+                                <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Amount Remitted (₹)</th>
+                                            <th>Payment Mode</th>
+                                            <th>Fee Designation</th>
+                                            <th>Transaction ID</th>
+                                            <th>Bank Name</th>
+                                            <th>Remarks</th>
+                                            <th>Receipt</th>
+                                        </tr>
+                                </thead>
+                                <tbody>
+                                    {% set txns = transactions_by_year.get(record.academic_year, []) %}
+                                    {% if txns %}
+                                        {% for t in txns %}
+                                            <tr>
+                                                <td>{% if t.payment_date %}{{ t.payment_date.strftime('%Y-%m-%d') }}{% else %}-{% endif %}</td>
+                                                <td>{{ (t.amount or 0) | round(2) }}</td>
+                                                <td>{{ t.payment_method or '-' }}</td>
+                                                <td>{{ t.fee_type or '-' }}</td>
+                                                <td>{{ t.transaction_id if t.payment_method != 'Cash' else '' }}</td>
+                                                <td>{{ t.bank_name if t.payment_method != 'Cash' else '' }}</td>
+                                                <td>{{ t.remarks or '-' }}</td>
+                                                <td>
+                                                    <a class="btn btn-xs btn-outline"
+                                                       href="{{ url_for('routes.download_receipt', transaction_id=t.id) }}">
+                                                        Print
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr>
+                                            <td colspan="5" class="text-center">No transactions recorded yet.</td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+function toggleHistory(year) {
+    const section = document.getElementById('history-section-' + year);
+    section.classList.toggle('hidden');
+}
+
+function filterHistory(year) {
+    const term = (document.getElementById('history-filter-' + year).value || '').toLowerCase();
+    const rows = document.querySelectorAll('#history-table-' + year + ' tbody tr');
+    rows.forEach((row) => {
+        row.style.display = row.innerText.toLowerCase().includes(term) ? '' : 'none';
+    });
+}
+
+function exportHistoryCSV(year, sid) {
+    const table = document.getElementById('history-table-' + year);
+    if (!table) return;
+
+    const rows = Array.from(table.querySelectorAll('tr'));
+    const csv = rows
+        .map(row =>
+            Array.from(row.querySelectorAll('th,td'))
+                .map(cell => `"${(cell.innerText || '').replaceAll('"', '""').trim()}"`)
+                .join(',')
+        )
+        .join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `transactions_student_${sid}_year_${year}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+
+// Account status toggle without CSRF
+const statusForm = document.getElementById('account-status-form');
+const statusBtn = document.getElementById('status-btn');
+const statusInput = document.getElementById('status-input');
+
+statusForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    fetch(statusForm.action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: statusInput.value })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if(data.status === 'open'){
+            statusBtn.textContent = 'Open';
+            statusBtn.classList.remove('btn-error');
+            statusBtn.classList.add('btn-success');
+            statusInput.value = 'open';
+        } else {
+            statusBtn.textContent = 'Closed';
+            statusBtn.classList.remove('btn-success');
+            statusBtn.classList.add('btn-error');
+            statusInput.value = 'closed';
+        }
+    })
+    .catch(err => console.error(err));
+});
+</script>
+{% endblock %}
